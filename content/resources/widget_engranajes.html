@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Engranajes: relación de transmisión</title>
+<style>
+/* Widget manipulable · Aire que mueve (4.º TEC, SdA 06) · engranajes.
+   Autocontenido: sin red, sin dependencias, sin almacenamiento. Chrome de la unidad.
+   Modos por window.name: «pareja» (por defecto) o «tren» (arranca con dos parejas). */
+:root{--chrome:#1d6b6e;--chrome-osc:#134b4d;--tinte:#eaf4f4;--linea:#bcd9d9;--txt:#263c4a;--gris:#5b6b70;
+  --g1:#1d6b6e;--g2:#2c6fb0;--g3:#a8541f;--g4:#7a4fa0;--fuente:Verdana,'DejaVu Sans',Arial,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;padding:0}
+body{font-family:var(--fuente);color:var(--txt);background:#fff;font-size:14px;line-height:1.45;padding:10px 12px}
+h1{font-size:16px;color:var(--chrome-osc);margin:0 0 2px}
+.sub{color:var(--gris);font-size:12.5px;margin:0 0 10px}
+.caja{border:1px solid var(--linea);border-radius:10px;padding:10px;background:#fcfefe;margin:0 0 10px}
+.caja h2{font-size:13.5px;margin:0 0 8px;color:var(--chrome-osc)}
+.fila{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.ctl{display:flex;align-items:center;gap:6px;min-width:230px}
+.ctl label{min-width:118px}
+.ctl input[type=range]{flex:1;min-width:100px;accent-color:var(--chrome)}
+output{font-weight:700;min-width:62px;text-align:right}
+button{font:inherit;font-size:13px;border:2px solid var(--chrome);background:#fff;color:var(--chrome-osc);border-radius:8px;padding:5px 10px;cursor:pointer;min-height:36px}
+button[aria-pressed=true]{background:var(--chrome);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid #f0a72f;outline-offset:2px}
+svg{display:block;width:100%;height:auto;background:var(--tinte);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--linea);padding:5px 6px;text-align:center}th{background:var(--tinte)}
+.res{margin:8px 0 0;padding:8px 10px;border-left:5px solid var(--chrome);background:var(--tinte);border-radius:4px}
+.etq{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+</style>
+</head>
+<body>
+<h1>Engranajes: dientes, velocidad y sentido de giro</h1>
+<p class="sub">Cambia los dientes de cada rueda y la velocidad del motor. Las ruedas giran con velocidades proporcionales a las de verdad (mucho más despacio, para que se vean).</p>
+
+<section class="caja" aria-labelledby="t1">
+  <h2 id="t1">Montaje</h2>
+  <div class="fila">
+    <div class="ctl"><label for="n1">Motor (n₁, rpm)</label><input id="n1" type="range" min="60" max="3000" step="60" value="1200"><output id="n1o"></output></div>
+  </div>
+  <div class="fila">
+    <div class="ctl"><label for="z1"><span class="etq" style="background:var(--g1)"></span>Rueda 1 (z₁)</label><input id="z1" type="range" min="8" max="60" value="10"><output id="z1o"></output></div>
+    <div class="ctl"><label for="z2"><span class="etq" style="background:var(--g2)"></span>Rueda 2 (z₂)</label><input id="z2" type="range" min="8" max="60" value="30"><output id="z2o"></output></div>
+  </div>
+  <div class="fila" id="fila2" hidden>
+    <div class="ctl"><label for="z3"><span class="etq" style="background:var(--g3)"></span>Rueda 3 (z₃)</label><input id="z3" type="range" min="8" max="60" value="10"><output id="z3o"></output></div>
+    <div class="ctl"><label for="z4"><span class="etq" style="background:var(--g4)"></span>Rueda 4 (z₄)</label><input id="z4" type="range" min="8" max="60" value="40"><output id="z4o"></output></div>
+  </div>
+  <div class="fila" style="margin-top:6px">
+    <button type="button" id="tren" aria-pressed="false">Añadir otra pareja</button>
+    <button type="button" id="pausa" aria-pressed="false">Pausa</button>
+  </div>
+</section>
+
+<svg id="dib" viewBox="0 0 800 370" role="img" aria-labelledby="dt"><title id="dt">Ruedas dentadas engranando; la rueda 3, si está, va en el mismo eje que la rueda 2</title></svg>
+
+<section class="caja" aria-labelledby="t2" style="margin-top:10px">
+  <h2 id="t2">Resultados</h2>
+  <table><thead><tr><th>Rueda</th><th>Dientes</th><th>Velocidad (rpm)</th><th>Sentido</th></tr></thead><tbody id="tabla"></tbody></table>
+  <div class="res" id="res" role="status" aria-live="polite"></div>
+</section>
+<p class="sub" id="notatren" hidden>La rueda 3 está en el mismo eje que la rueda 2: gira con ella, a la misma velocidad y en el mismo sentido. La rueda 4 engrana con la 3 en otro plano, por delante de la 2: en el dibujo se solapan, pero en la máquina no se tocan.</p>
+
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i);};
+  var NS="http://www.w3.org/2000/svg", svg=$("dib"), M=4.2;          // módulo de dibujo (px por diente)
+  var COL=["#1d6b6e","#2c6fb0","#a8541f","#7a4fa0"];
+  var st={n1:1200,z:[10,30,10,40],tren:false,pausa:false};
+  var modo=(window.name||"").toLowerCase(); if(modo==="tren") st.tren=true;
+  function num(x,d){var r=Math.round(x*Math.pow(10,d))/Math.pow(10,d);return String(r).replace(".",",");}
+  function el(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);(p||svg).appendChild(e);return e;}
+  function rueda(z,col,padre){                                    // contorno de rueda dentada centrada en 0,0
+    var r=M*z/2, ra=r+M*0.9, rf=r-M*1.1, pts=[], paso=2*Math.PI/z;
+    for(var k=0;k<z;k++){var a=k*paso;
+      [[rf,-0.5],[rf,-0.27],[ra,-0.14],[ra,0.14],[rf,0.27],[rf,0.5]].forEach(function(q){
+        var ang=a+q[1]*paso; pts.push((q[0]*Math.cos(ang)).toFixed(2)+","+(q[0]*Math.sin(ang)).toFixed(2));});}
+    var g=el("g",{},padre);
+    el("polygon",{points:pts.join(" "),fill:col,"fill-opacity":"0.18",stroke:col,"stroke-width":"1.6"},g);
+    el("line",{x1:0,y1:0,x2:rf*0.82,y2:0,stroke:col,"stroke-width":"3","stroke-linecap":"round"},g);
+    el("circle",{cx:0,cy:0,r:4,fill:col},g);
+    return g;
+  }
+  var cuerpos=[], geo=null, ang=0, t0=null;
+  function calc(){
+    var z=st.z, n=[st.n1], s=[1];
+    n[1]=n[0]*z[0]/z[1]; s[1]=-s[0];
+    if(st.tren){n[2]=n[1]; s[2]=s[1]; n[3]=n[2]*z[2]/z[3]; s[3]=-s[2];}
+    return {n:n,s:s};
+  }
+  function dibuja(){
+    while(svg.childNodes.length>1) svg.removeChild(svg.lastChild);
+    cuerpos=[];
+    var z=st.z, r=z.map(function(v){return M*v/2;});
+    var x1=0, x2=r[0]+r[1], x4=x2+(st.tren? r[2]+r[3] : 0);
+    var izq=-r[0]-M*1.2, der=(st.tren? x4+r[3] : x2+r[1])+M*1.2, alto=2*Math.max(r[0],r[1],st.tren?r[2]:0,st.tren?r[3]:0)+M*2.6;
+    var esc=Math.min(760/(der-izq), 280/alto), cx0=400-(izq+der)/2*esc, cy=150;
+    var raiz=el("g",{transform:"translate("+cx0.toFixed(1)+","+cy+") scale("+esc.toFixed(4)+")"});
+    var pos=[[x1,0],[x2,0],[x2,0],[x4,0]], k=st.tren?4:2;
+    for(var i=0;i<k;i++){
+      var g=el("g",{transform:"translate("+pos[i][0]+","+pos[i][1]+")"},raiz);
+      if(i===2) g.setAttribute("opacity","0.95");
+      cuerpos.push({g:rueda(z[i],COL[i],g),i:i});
+    }
+    // fase inicial para que los dientes encajen: rueda 2 con hueco frente a un diente de la rueda 1, etc.
+    geo={fase:[0, Math.PI+Math.PI/z[1], 0, Math.PI+Math.PI/z[3]]};
+    var txt=el("g",{},svg);
+    for(var j=0;j<k;j++){
+      // rótulos debajo del dibujo, en una franja propia (no tapan las ruedas); la 2 y la 3 comparten eje: un rótulo a cada lado
+      var X=cx0+pos[j][0]*esc + (st.tren&&j===1? -38 : 0) + (j===2? 38 : 0), Y=318;
+      var tt=el("text",{x:X.toFixed(1),y:Y,"text-anchor":"middle","font-size":"13","font-weight":"700",fill:COL[j],"font-family":"Verdana,'DejaVu Sans',Arial,sans-serif"},txt);
+      tt.textContent="Rueda "+(j+1);
+      el("text",{x:X.toFixed(1),y:Y+17,"text-anchor":"middle","font-size":"12",fill:COL[j],"font-family":"Verdana,'DejaVu Sans',Arial,sans-serif"},txt).textContent=z[j]+" dientes";
+      el("line",{x1:X.toFixed(1),y1:Y-15,x2:(cx0+pos[j][0]*esc).toFixed(1),y2:(cy+Math.min(r[j]*esc, 60)).toFixed(1),stroke:COL[j],"stroke-width":"1","stroke-dasharray":"3 3"},txt);
+    }
+  }
+  function textos(){
+    var R=calc(), z=st.z, filas="", k=st.tren?4:2;
+    for(var i=0;i<k;i++){
+      filas+="<tr><td><span class='etq' style='background:"+COL[i]+"'></span>"+(i+1)+(i===0?" (motriz)":"")+"</td><td>"+z[i]+"</td><td>"+num(R.n[i],1)+"</td><td>"+(R.s[i]>0?"horario ↻":"antihorario ↺")+"</td></tr>";
+    }
+    $("tabla").innerHTML=filas;
+    var i1=z[0]/z[1], h="Primera pareja: i₁ = z₁ / z₂ = "+z[0]+" / "+z[1]+" = "+num(i1,3)+".";
+    var it=i1, nf=R.n[1];
+    if(st.tren){var i2=z[2]/z[3]; it=i1*i2; nf=R.n[3];
+      h+=" Segunda pareja: i₂ = z₃ / z₄ = "+z[2]+" / "+z[3]+" = "+num(i2,3)+". <b>i total = i₁ · i₂ = "+num(it,4)+"</b>.";}
+    h+=" La última rueda gira a <b>"+num(nf,1)+" rpm</b>: ";
+    h+= it<1 ? "el mecanismo es <b>reductor</b> (más lento y con más fuerza)." : (it>1 ? "el mecanismo es <b>multiplicador</b> (más rápido y con menos fuerza)." : "ni reduce ni multiplica.");
+    $("res").innerHTML=h;
+    ["n1","z1","z2","z3","z4"].forEach(function(id){$(id+"o").textContent=$(id).value+(id==="n1"?" rpm":"");});
+  }
+  function anima(ts){
+    if(t0===null) t0=ts; var dt=(ts-t0)/1000; t0=ts;
+    if(!st.pausa){ ang+=dt*2*Math.PI*(st.n1/3000)*0.5; }          // la rueda 1 da media vuelta por segundo a 3000 rpm
+    var z=st.z, a=[ang];
+    a[1]=geo.fase[1]-ang*z[0]/z[1]; a[2]=a[1];
+    if(st.tren){ a[2]=a[1]; a[3]=geo.fase[3]+Math.PI/z[3]*0 - a[2]*z[2]/z[3] + 0; }
+    cuerpos.forEach(function(c){ c.g.setAttribute("transform","rotate("+(a[c.i]*180/Math.PI).toFixed(3)+")"); });
+    requestAnimationFrame(anima);
+  }
+  function lee(){ st.n1=+$("n1").value; st.z=[+$("z1").value,+$("z2").value,+$("z3").value,+$("z4").value]; dibuja(); textos(); }
+  ["n1","z1","z2","z3","z4"].forEach(function(id){$(id).addEventListener("input",lee);});
+  $("tren").addEventListener("click",function(){st.tren=!st.tren; $("tren").setAttribute("aria-pressed",String(st.tren));
+    $("tren").textContent=st.tren?"Quitar la segunda pareja":"Añadir otra pareja"; $("fila2").hidden=!st.tren; $("notatren").hidden=!st.tren; lee();});
+  $("pausa").addEventListener("click",function(){st.pausa=!st.pausa; $("pausa").setAttribute("aria-pressed",String(st.pausa)); $("pausa").textContent=st.pausa?"Seguir":"Pausa";});
+  if(st.tren){ $("tren").setAttribute("aria-pressed","true"); $("tren").textContent="Quitar la segunda pareja"; $("fila2").hidden=false; $("notatren").hidden=false; }
+  lee(); requestAnimationFrame(anima);
+})();
+</script>
+</body>
+</html>
