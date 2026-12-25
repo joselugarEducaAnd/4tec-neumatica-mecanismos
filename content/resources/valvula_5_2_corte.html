@@ -42,7 +42,7 @@ button:disabled{opacity:.45;cursor:default}
 <h1>Válvula 5/2 y cilindro de doble efecto por dentro</h1>
 <div class="rejilla">
  <div id="corte"></div>
- <div id="cajaSimbolo"><div id="simbolo"></div><p>Es <b>una sola válvula</b>. Cada cuadrado es una de sus dos posiciones; el azul es la de ahora. Los tubos se dibujan siempre en el de reposo.</p></div>
+ <div id="cajaSimbolo"><div id="simbolo"></div><p>Es <b>una sola válvula</b>. Cada cuadrado es una de sus dos posiciones; el azul es la de ahora. Al pulsar, el de trabajo se une a los tubos.</p></div>
  <div id="mandos">
   <button id="pulsar" type="button">Mantén pulsado</button>
   <button id="ant" type="button">‹ Paso anterior</button><button id="sig" type="button">Paso siguiente ›</button>
@@ -168,10 +168,13 @@ function simbolo(s,x,cam,o={}){
  g+=`<circle cx="${xr+b1}" cy="${y+Q+58}" r="14" fill="#fff" stroke="${AZ}" stroke-width="3.5"/><circle cx="${xr+b1}" cy="${y+Q+58}" r="4" fill="${AZ}"/>`;
  for(const v of[b5,b3])g+=`<path d="M${xr+v-13} ${y+Q+34}h26l-13 20z" fill="#fff" stroke="${TI}" stroke-width="3"/>`;
  const A=[cuad(xt,tr)+dib(xt,1,tr),cuad(xr,!tr)+dib(xr,0,!tr)];
- g+=tr?A[1]+A[0]:A[0]+A[1];
+ // el símbolo se desliza con la válvula y los tubos no se mueven; fijo: como en papel, siempre en reposo
+ const des=o.fijo?0:Q*s,ow=o.fijo?1:Math.max(0,1-2.5*s),or=o.fijo?0:Math.max(0,2.5*s-1.5);
+ g+=`<g transform="translate(${f(des)} 0)">`+(tr?A[1]+A[0]:A[0]+A[1]);
  // pulsador y muelle
  g+=linea(`M${xt-2} ${y+40}h-26M${xt-2} ${y+70}h-26M${xt-28} ${y+30}v50a25 25 0 0 1 0 -50z`,TI,3);
  g+=linea(`M${xr+Q+3} ${y+70}l9 -30l12 30l12 -30l12 30`,TI,3);
+ g+='</g>';
  // cilindro
  const em=236+76*x;
  g+=R(212,66,140,64,'#fff',`stroke="${TI}" stroke-width="3"`)+R(214,68,em-214,60,p4===AZ?'#1f5fd6':'#e6eef7')+R(em+12,68,338-em,60,p2===AZ?'#1f5fd6':'#e6eef7');
@@ -179,11 +182,12 @@ function simbolo(s,x,cam,o={}){
  // números de las vías: en los tubos y, en claro, en el otro cuadrado (son las mismas cinco)
  const b=Math.min(1.25,Math.max(1,e*.95));
  g+=punto(xr+a-19*b,y-22,'4',b,1)+punto(xr+c-19*b,y-22,'2',b,1);
- for(const [v,n] of[[b5,'5'],[b1,'1'],[b3,'3']])g+=punto(xr+v,y+Q+17*b,n,b*.9,1)+punto(xt+v,y+Q+17*b,n,b*.9);
- g+=punto(xt+a,y-16*b,'4',b*.9)+punto(xt+c,y-16*b,'2',b*.9);
- const T=(x0,t,on)=>`<text x="${x0}" y="${y-40}" text-anchor="middle" font-size="${fs}" font-weight="${on?800:600}" fill="${on?AZ:'#5c6270'}">${t}</text>`;
- g+=mudo?linea(`M${xt+8} ${y-38}h88M${xr+94} ${y-38}h88`,TI,1.2):T(xt+50,'trabajo',tr)+T(xr+94+fs*1.75,'reposo',!tr);
- return `<svg viewBox="28 56 422 352" role="img" aria-label="Símbolo de la válvula 5/2 unida a un cilindro de doble efecto. Ahora está activo el cuadrado de ${tr?'trabajo':'reposo'}. Los tubos están unidos al cuadrado de reposo.">${g}</svg>`;
+ const N5=[[b5,'5'],[b1,'1'],[b3,'3']];for(const [v,n] of N5)g+=punto(xr+v,y+Q+17*b,n,b*.9,1);
+ const cl=(x0,op)=>op?`<g opacity="${f(op)}">`+N5.map(([v,n])=>punto(x0+v,y+Q+17*b,n,b*.9)).join('')+punto(x0+a,y-16*b,'4',b*.9)+punto(x0+c,y-16*b,'2',b*.9)+'</g>':'';
+ g+=cl(xt+des,ow)+cl(xr+des,or);
+ const T=(x0,t,on)=>`<text x="${f(x0)}" y="${y+Q+97}" text-anchor="middle" font-size="${fs}" font-weight="${on?800:600}" fill="${on?AZ:'#5c6270'}">${t}</text>`;
+ g+=mudo?linea(`M${xt+8} ${y+Q+98}h94M${xr+8} ${y+Q+98}h94`,TI,1.2):T(xt+Q/2+des,'trabajo',tr)+T(xr+Q/2+des,'reposo',!tr);
+ return `<svg viewBox="28 56 452 378" role="img" aria-label="Símbolo de la válvula 5/2 unida a un cilindro de doble efecto. Ahora está activo el cuadrado de ${tr?'trabajo':'reposo'}. Los tubos están unidos al cuadrado de ${tr&&!o.fijo?'trabajo':'reposo'}.">${g}</svg>`;
 }
 return {corte,simbolo,NOMBRES,VIAS};
 })();
@@ -210,7 +214,7 @@ function pinta(){
  const w=$('corte').clientWidth||600,e=676/w,letras=w<600,ws=$('simbolo').firstChild?.clientWidth||$('simbolo').clientWidth||300;
  const mueve=s>.7&&x<tx?'sale':s<.3&&x>tx?'entra':'';
  $('corte').innerHTML=V52.corte(s,x,cam,{e:Math.max(e,letras?1:.9),modo:nombres?(letras?'letras':'texto'):'',t:reloj,mueve});
- $('simbolo').innerHTML=V52.simbolo(s,x,cam,{e:422/ws});
+ $('simbolo').innerHTML=V52.simbolo(s,x,cam,{e:452/ws});
  const k=fase();if(k!==dicho){dicho=k;$('lectura').children[0].textContent=TX[k][0];$('lectura').children[1].textContent=TX[k][1]}
  $('pulsar').classList.toggle('abajo',ts===1);
  $('pulsar').textContent=abajo?'Suelta para que vuelva':ts===1?'Pulsado (paso a paso)':'Mantén pulsado';
@@ -223,7 +227,7 @@ function leyenda(){
 }
 function tic(n){
  const dt=Math.max(0,Math.min(.05,(n-ult)/1000||0));ult=n;reloj+=dt;
- const vv=paso>=0?2.2:5,vx=paso>=0?.6:.95,ir=(a,b,v)=>quieto.matches?b:a<b?Math.min(b,a+v*dt):Math.max(b,a-v*dt);
+ const vv=paso>=0?2:3,vx=paso>=0?.6:.95,ir=(a,b,v)=>quieto.matches?b:a<b?Math.min(b,a+v*dt):Math.max(b,a-v*dt);
  s=ir(s,ts,vv);if(s>.7)cam='trabajo';else if(s<.3)cam='reposo';
  if((tx>x&&s>.7)||(tx<x&&s<.3))x=ir(x,tx,vx);
  pinta();
