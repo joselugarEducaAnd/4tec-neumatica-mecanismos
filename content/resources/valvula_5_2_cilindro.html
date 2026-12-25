@@ -111,6 +111,35 @@ html{color-scheme:dark}
 body[data-theme="light"]{color-scheme:light}
 body{margin:0;background:var(--anatomy-page);color:var(--anatomy-text);font:14px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 .iso-page{width:min(1100px,100% - 32px);margin:64px auto 96px}
+</style><style>
+/* Versión compacta de la figura 5/2 para 4.º: cabe entera en el marco del libro. Fuera: pie largo, datos y fórmulas (nivel de 2.º de Bachillerato). */
+.vc-formula,.vc-ritmo,.vc-fuerza,.vc-teclas,.vc-boton kbd,.iso-caption,.vc-leyenda~.vc-leyenda{display:none!important}
+.vc-boton{padding:6px 12px}
+.iso-page{width:100%!important;max-width:1100px;margin:0 auto!important}.iso-figure{margin:0!important}
+.iso-figure .iso-legend{margin:0;padding:8px 14px 12px;font-size:14px!important;line-height:1.35!important}
+.vc-muestra{width:34px!important;height:16px!important}
+.iso-plate.vc-plate:not(.vc-max){padding:34px 12px 8px;box-shadow:none}
+.vc-plate:not(.vc-max) .iso-plate-corners{inset:12px 14px}
+.vc-plate:not(.vc-max) .vc-pie{margin:0}
+.vc-plate:not(.vc-max) .vc-lectura{min-height:0}
+.vc-plate:not(.vc-max) .vc-l{font-size:15.5px;line-height:1.35}
+.vc-plate:not(.vc-max) .vc-fase{font-size:24px}
+.vc-plate:not(.vc-max) .vc-esq-t,.vc-plate:not(.vc-max) .vc-pista{font-size:12px;line-height:1.35}
+.vc-plate:not(.vc-max) .vc-mandos{gap:6px;margin-top:6px}
+@media (min-width:480px){
+  .iso-plate.vc-plate:not(.vc-max){display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);grid-template-areas:"dibujo esquema" "lectura izq";gap:6px 18px;align-items:center}
+  .vc-plate:not(.vc-max) .vc-stage{grid-area:dibujo}
+  .vc-plate:not(.vc-max) .vc-pie{display:contents}
+  .vc-plate:not(.vc-max) .vc-lectura,.vc-plate:not(.vc-max) .vc-izq{align-self:start}
+  .vc-plate:not(.vc-max) .vc-lectura{min-height:8.6em}
+}
+@media (min-width:480px) and (max-width:760px){
+  .iso-plate.vc-plate:not(.vc-max){grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-areas:"dibujo dibujo" "lectura esquema" "izq izq"}
+  .vc-plate:not(.vc-max) .vc-lectura{min-height:0}
+  .vc-plate:not(.vc-max) .vc-esq{max-width:230px}
+}
+@media (max-width:479px){.vc-plate:not(.vc-max) .vc-esq{max-width:260px;margin:0 auto}.vc-plate:not(.vc-max) .vc-lectura{min-height:9.5em}}
+.vc-plate:not(.vc-max) .vc-nombres text{font-size:18px}
 </style></head><body class="iso" data-theme="light"><main class="iso-page"><style>.iso{--anatomy-strong:#1f2433;--vc-corte:#cdd3dc;--vc-card:#fbfbfa}
 .vc-corte{fill:var(--vc-corte)}
 .iso-solid[data-lit]>.iso-shade{fill:var(--anatomy-lit-shade)}
