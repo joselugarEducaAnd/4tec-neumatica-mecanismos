@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
   <meta http-equiv="content-type" content="text/html; charset=utf-8">
   <meta name="keywords" content="Online Pneumatic Simulator Schematic Picuino Open-source">
 
-  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,minimum-scale=1.0">
   <meta name="description" content="Interactive pneumatic circuit simulator designed for secondary school students and teachers. Build, test, and visualize pneumatic systems online. Free, accurate, and ready for classroom use. By Picuino.">
   <title data-i18n="title">Pneumatic Simulator - Picuino</title>
 
@@ -105,6 +105,15 @@
 
   .submenu.active {
     display: block;
+  }
+
+  @media (max-width: 520px) {
+    .menu-item > .submenu {
+      max-height: calc(100vh - 45px);
+      overflow-y: auto;
+    }
+    .menu-item:nth-child(n+3) > .submenu { position: fixed; top: 34px; left: auto; right: 0; }
+    .submenu .submenu { position: static; border: 0; padding-left: 14px; background: #f0f5f5; }
   }
 
   .canvas {
@@ -377,7 +386,7 @@ const selectedColor = '#e06000';
 const defaultColor = '#000000';
 const textFont = '14px sans-serif';
 const canvasScale = 2;
-const minCanvasWidth = 320 * canvasScale;
+const minCanvasWidth = 720 * canvasScale;
 const minCanvasHeight = 320 * canvasScale;
 const airPressure = 1; // bar absolute
 const compressorPressure = 6; // bar relative
@@ -2232,7 +2241,7 @@ class Valve32b extends ComponentBase {
 
     if (this.shift.pos === this.shift.max) {
       this.timeActive += dt*1000;
-      if (this.timeActive > this.maxTimeActive) {
+      if (this.timeActive > this.maxTimeActive && !this.held) {
         this.active = false;
       }
     }
@@ -3397,13 +3406,14 @@ class Renderer{
     else {
       ctx.fillStyle = '#afa';
     }
-    ctx.fillRect(this.canvas.width*0.5-76, 5, 76, 18);
+    const ancho = Math.min(this.canvas.width*0.5, document.documentElement.clientWidth);
+    ctx.fillRect(ancho-76, 5, 76, 18);
     if (position !== null) {
       ctx.textAlign = 'center';
       ctx.font = textFont;
       ctx.fillStyle = '#aaa';
       ctx.fillText(Math.round(position.x) + ',' + Math.round(position.y),
-                   this.canvas.width*0.5-38, 18);
+                   ancho-38, 18);
       ctx.textAlign = 'left';
     }
   }
@@ -3425,6 +3435,7 @@ class UIController {
     this.canvas.addEventListener('mousedown', e => this._onDown(e));
     window.addEventListener('mousemove', e => this._onMove(e));
     window.addEventListener('mouseup', e => this._onUp(e));
+    window.addEventListener('blur', e => this._onUp(e));
     window.addEventListener("resize", e => this._resizeCanvas());
     document.addEventListener("keydown", event => {
       if (event.key === "Escape") { this._escape(); }
@@ -3444,6 +3455,7 @@ class UIController {
 
   _escape() {
     drawMode = null;
+    if (componentMove) componentMove.selected = false;
     componentMove = null;
     if (editPipe) {
       this.engine.deleteComponent(editPipe)
@@ -3478,10 +3490,12 @@ class UIController {
 
     // Activate manual valves
     for (const comp of this.engine.components) {
-      if (['Valve32b', 'Valve32m', 'Valve22m', 'Valve42m', 'Valve52m'].includes(comp.type)
+      if (drawMode === null
+          && ['Valve32b', 'Valve32m', 'Valve22m', 'Valve42m', 'Valve52m'].includes(comp.type)
           && comp.nearPushButton(position)) {
         if (comp.active) comp.active = false;
         else comp.active = true;
+        comp.held = comp.active;
       }
     }
 
@@ -3676,6 +3690,7 @@ class UIController {
   }
 
   _onUp(e){
+    for (const comp of this.engine.components) comp.held = false;
   }
 
 }
@@ -4045,7 +4060,7 @@ function reportErrors(files, jsons) {
 /************************ SIMULATION ************************/
 
 function simulationInit() {
-  drawMode = null;
+  ui._escape();
   engine.createNodes();
   animationID = requestAnimationFrame(simulationRender);
   simulationActive = true;
@@ -4064,7 +4079,7 @@ function simulationStep() {
 }
 
 function simulationStop() {
-  drawMode = null;
+  ui._escape();
   simulationActive = false;
   if (animationID !== null) {
     cancelAnimationFrame(animationID);
@@ -4073,7 +4088,11 @@ function simulationStop() {
 }
 
 function simulationContinue() {
-  drawMode = null;
+  ui._escape();
+  // Nodos para las piezas nuevas; los que ya estaban conservan su aire
+  const anteriores = engine.nodes;
+  engine.createNodes();
+  engine.nodes = engine.nodes.map(n => anteriores.find(a => a.x === n.x && a.y === n.y) || n);
   simulationActive = true;
   if (animationID === null) {
     animationID = requestAnimationFrame(simulationRender);
@@ -4084,6 +4103,10 @@ function simulationReset() {
   simulationStop();
   for (const comp of engine.components) {
     comp.reset();
+    if ('active' in comp) comp.active = false;
+    if ('speed' in comp) comp.speed = 0;
+    if ('timeActive' in comp) comp.timeActive = 0;
+    if (comp.type === 'Manometer') comp.pressure = airPressure;
   }
   engine.createNodes();
   renderer.draw();
@@ -4177,7 +4200,7 @@ let last = performance.now();
 
 function firstSetupApp() {
   ui._resizeCanvas();
-  navigatorLang();
+  esLang();
 
   let config = query_read();
   for(let i = 0; i < config.length; i++) {
@@ -4199,12 +4222,24 @@ function snap(v, gr=grid) {
 }
 
 
+const mensajesEs = {
+  text: 'Texto:',
+  conductance: 'Apertura (Conductance), de 10 a 1000. Cuanto más pequeña, más despacio:',
+  pressure: 'Presión, de 0,5 a 6 bar:',
+  reference: 'Nombre (Reference). El mismo en el rodillo y en su válvula:',
+  massLoad: 'Carga que mueve (kg):',
+};
+
 function textPromptAssign(key, message) {
-  textPromptDialog(componentEdit.options[key], message);
+  const es = globalLang === 'es';
+  document.getElementById('confirmBtn').textContent = es ? 'Aceptar' : 'Accept';
+  document.getElementById('cancelBtn').textContent = es ? 'Cancelar' : 'Cancel';
+  textPromptDialog(componentEdit.options[key], es ? mensajesEs[key] : message);
 
   textPrompt.addEventListener('close', () => {
     if (textPrompt.returnValue !== 'cancel' && componentEdit) {
-      const text = textInput.value.trim();
+      let text = textInput.value.trim();
+      if (key !== 'text' && key !== 'reference') text = text.replace(',', '.');
       if (text.length > 0) {
         componentEdit.options[key] = text;
         componentEdit.validateOptions();
@@ -4249,7 +4284,7 @@ function closeConfirm() {
 <!-- ====================================================================
      MODIFICACION (IES El Majuelo, 2026-08-24) del Simulador Neumatico de
      Carlos Felix Pardo Martin (Picuino), distribuido bajo licencia GPL v3.
-     Cinco cambios, y solo cinco:
+     Cambios:
        1) Los circuitos del menu «Ejemplos», que el original descarga por
           red, quedan incrustados en este mismo archivo, para que el menu
           funcione sin conexion.
@@ -4270,6 +4305,20 @@ function closeConfirm() {
           Caudal) la estranguladora del lado del embolo (x = 140) pasa de
           100 a 30, para que el retroceso sea claramente mas lento que el
           avance por su reglaje; el hash del esquema se ha recalculado.
+     Cambios anadidos el 2027-01-01:
+       6) «Simular > Reiniciar» devuelve todo al estado inicial: suelta las
+          valvulas accionadas, para el vastago y pone a cero el manometro.
+       7) Las valvulas solo se accionan con un clic si no hay ninguna
+          herramienta de dibujo o de edicion elegida.
+       8) En pantallas estrechas, los submenus se abren hacia abajo y la
+          hoja mide al menos 720 px de ancho y se desplaza.
+       9) Arranca en espanol, y los cuadros que piden un dato tambien estan
+          en espanol y admiten la coma decimal.
+      10) El pulsador sigue accionado mientras se mantiene apretado.
+      11) Al iniciar, parar o cambiar de herramienta se quita la tuberia a
+          medias y se suelta la pieza elegida con «Mover».
+      12) «Simular > Continuar» funciona aunque se acaben de anadir piezas o
+          tuberias, y tambien quita la tuberia a medias.
      Fuera de esto, el simulador no se altera.
      Codigo fuente original: https://github.com/picuino/neumatic/
      Licencia: https://www.gnu.org/licenses/gpl-3.0.html

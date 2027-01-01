@@ -27,6 +27,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #f0a72f;outline-offse
 svg{display:block;width:100%;height:auto;background:var(--tinte);border-radius:8px}
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--linea);padding:5px 6px;text-align:center}th{background:var(--tinte)}
 .res{margin:8px 0 0;padding:8px 10px;border-left:5px solid var(--chrome);background:var(--tinte);border-radius:4px}
+@media (max-width:480px){body{padding:10px 8px}.caja{padding:8px}.ctl{min-width:0;width:100%}.ctl label{min-width:108px}.ctl input[type=range]{min-width:70px}output{min-width:74px;white-space:nowrap}table{font-size:12px}th,td{padding:5px 2px}}
 .etq{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
 </style>
 </head>
@@ -50,6 +51,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid 
   <div class="fila" style="margin-top:6px">
     <button type="button" id="tren" aria-pressed="false">Añadir otra pareja</button>
     <button type="button" id="pausa" aria-pressed="false">Pausa</button>
+    <button type="button" id="oculta">Ocultar resultados</button>
   </div>
 </section>
 
@@ -106,19 +108,25 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid 
     // fase inicial para que los dientes encajen: rueda 2 con hueco frente a un diente de la rueda 1, etc.
     geo={fase:[0, Math.PI+Math.PI/z[1], 0, Math.PI+Math.PI/z[3]]};
     var txt=el("g",{},svg);
+    // en pantallas estrechas, solo el número de cada rueda, en grande: los dientes están en los mandos y en la tabla
+    var px=svg.getBoundingClientRect().width||800, movil=px<520;
     for(var j=0;j<k;j++){
       // rótulos debajo del dibujo, en una franja propia (no tapan las ruedas); la 2 y la 3 comparten eje: un rótulo a cada lado
       var X=cx0+pos[j][0]*esc + (st.tren&&j===1? -38 : 0) + (j===2? 38 : 0), Y=318;
+      // con ruedas muy pequeñas, que los rótulos no se monten
+      if(st.tren&&j===0) X=Math.min(X,cx0+x2*esc-38-(movil?46:84));
+      if(j===3) X=Math.max(X,cx0+x2*esc+38+(movil?46:84));
       var tt=el("text",{x:X.toFixed(1),y:Y,"text-anchor":"middle","font-size":"13","font-weight":"700",fill:COL[j],"font-family":"Verdana,'DejaVu Sans',Arial,sans-serif"},txt);
-      tt.textContent="Rueda "+(j+1);
-      el("text",{x:X.toFixed(1),y:Y+17,"text-anchor":"middle","font-size":"12",fill:COL[j],"font-family":"Verdana,'DejaVu Sans',Arial,sans-serif"},txt).textContent=z[j]+" dientes";
+      tt.textContent=(movil?"":"Rueda ")+(j+1);
+      if(movil){tt.setAttribute("font-size",(16*800/px).toFixed(1)); tt.setAttribute("y",Y+30);}
+      else el("text",{x:X.toFixed(1),y:Y+17,"text-anchor":"middle","font-size":"12",fill:COL[j],"font-family":"Verdana,'DejaVu Sans',Arial,sans-serif"},txt).textContent=z[j]+" dientes";
       el("line",{x1:X.toFixed(1),y1:Y-15,x2:(cx0+pos[j][0]*esc).toFixed(1),y2:(cy+Math.min(r[j]*esc, 60)).toFixed(1),stroke:COL[j],"stroke-width":"1","stroke-dasharray":"3 3"},txt);
     }
   }
   function textos(){
     var R=calc(), z=st.z, filas="", k=st.tren?4:2;
     for(var i=0;i<k;i++){
-      filas+="<tr><td><span class='etq' style='background:"+COL[i]+"'></span>"+(i+1)+(i===0?" (motriz)":"")+"</td><td>"+z[i]+"</td><td>"+num(R.n[i],1)+"</td><td>"+(R.s[i]>0?"horario ↻":"antihorario ↺")+"</td></tr>";
+      filas+="<tr><td><span class='etq' style='background:"+COL[i]+"'></span>"+(i+1)+(i===0?" (motriz)":"")+"</td><td>"+z[i]+"</td><td>"+(st.oculto&&i?"?":num(R.n[i],1))+"</td><td>"+(st.oculto&&i?"?":R.s[i]>0?"horario ↻":"antihorario ↺")+"</td></tr>";
     }
     $("tabla").innerHTML=filas;
     var i1=z[0]/z[1], h="Primera pareja: i₁ = z₁ / z₂ = "+z[0]+" / "+z[1]+" = "+num(i1,3)+".";
@@ -126,8 +134,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid 
     if(st.tren){var i2=z[2]/z[3]; it=i1*i2; nf=R.n[3];
       h+=" Segunda pareja: i₂ = z₃ / z₄ = "+z[2]+" / "+z[3]+" = "+num(i2,3)+". <b>i total = i₁ · i₂ = "+num(it,4)+"</b>.";}
     h+=" La última rueda gira a <b>"+num(nf,1)+" rpm</b>: ";
-    h+= it<1 ? "el mecanismo es <b>reductor</b> (más lento y con más fuerza)." : (it>1 ? "el mecanismo es <b>multiplicador</b> (más rápido y con menos fuerza)." : "ni reduce ni multiplica.");
-    $("res").innerHTML=h;
+    var mot=z[0]*(st.tren?z[2]:1), con=z[1]*(st.tren?z[3]:1);      // con enteros: 9/11 · 11/9 no da 1 exacto
+    h+= mot===con ? "ni reduce ni multiplica." : it<1 ? "el mecanismo es <b>reductor</b> (más lento y con más fuerza)." : "el mecanismo es <b>multiplicador</b> (más rápido y con menos fuerza).";
+    $("res").innerHTML=st.oculto?"Calcula la relación de transmisión y la velocidad de la última rueda. Después pulsa «Ver resultados».":h;
     ["n1","z1","z2","z3","z4"].forEach(function(id){$(id+"o").textContent=$(id).value+(id==="n1"?" rpm":"");});
   }
   function anima(ts){
@@ -143,8 +152,10 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid 
   ["n1","z1","z2","z3","z4"].forEach(function(id){$(id).addEventListener("input",lee);});
   $("tren").addEventListener("click",function(){st.tren=!st.tren; $("tren").setAttribute("aria-pressed",String(st.tren));
     $("tren").textContent=st.tren?"Quitar la segunda pareja":"Añadir otra pareja"; $("fila2").hidden=!st.tren; $("notatren").hidden=!st.tren; lee();});
+  $("oculta").addEventListener("click",function(){st.oculto=!st.oculto; $("oculta").textContent=st.oculto?"Ver resultados":"Ocultar resultados"; textos();});
   $("pausa").addEventListener("click",function(){st.pausa=!st.pausa; $("pausa").setAttribute("aria-pressed",String(st.pausa)); $("pausa").textContent=st.pausa?"Seguir":"Pausa";});
   if(st.tren){ $("tren").setAttribute("aria-pressed","true"); $("tren").textContent="Quitar la segunda pareja"; $("fila2").hidden=false; $("notatren").hidden=false; }
+  addEventListener("resize",dibuja);
   lee(); requestAnimationFrame(anima);
 })();
 </script>
